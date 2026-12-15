@@ -43,6 +43,9 @@ CFG={
 }
 if os.environ.get("SB3_LITE")=="1":   # 512 MB hosts: drop yb's context/confirmation OCR (hi.py = pressure panel context, confirm.py = side/size confirmation; neither is a trade trigger)
     CFG["yb"]["procs"]=[x for x in CFG["yb"]["procs"] if x[0] not in ("hi","confirm")]
+if os.environ.get("SB3_WATCH"):   # which watchers this host covers (small hosts cannot hold both)
+    for _k in list(CFG):
+        if _k not in os.environ["SB3_WATCH"].split(","): del CFG[_k]
 if PIPE_MODE=="dummy":   # protocol test: one tiny child per watcher that refreshes status.json (no TikTok, no STT)
     for n,c in CFG.items():
         c["dir"]=D+"dummy_"+n; c["pythonpath"]=[]; c["procs"]=[("dummy",["-c","import json,time,os\nwhile True:\n json.dump({'ts':time.time()},open('status.json.tmp','w')); os.replace('status.json.tmp','status.json'); time.sleep(2)"])]
@@ -160,7 +163,7 @@ def memstat():
             return round(u),round(m) if m<1e6 else -1
         except Exception: continue
     return -1,-1
-def topprocs(k=8):
+def topprocs(k=14):
     out=[]
     for d in glob.glob("/proc/[0-9]*"):
         try:
