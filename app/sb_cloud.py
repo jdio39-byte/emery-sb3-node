@@ -158,6 +158,18 @@ def memstat():
             return round(u),round(m) if m<1e6 else -1
         except Exception: continue
     return -1,-1
+def topprocs(k=8):
+    out=[]
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            rss=0
+            for l in open(d+"/status"):
+                if l.startswith("VmRSS:"): rss=int(l.split()[1])//1024; break
+            if rss<8: continue
+            cmd=open(d+"/cmdline").read().replace(chr(0)," ").strip()
+            out.append((rss,cmd.replace("/workspace/","").replace("python3 -u ","")[-48:]))
+        except Exception: continue
+    out.sort(reverse=True); return out[:k]
 def takeover(n,now,why):
     s=S[n]; s["epoch"]=int(now); s["active"]=True; s["t_take"]=now; s["box_fresh"]=None; s["takes"]=[t for t in s["takes"] if now-t<3600]+[now]
     try: s["ship_off"]=os.path.getsize(ledger_path(n))
@@ -240,7 +252,7 @@ while True:
             act={n:s["epoch"] for n,s in S.items() if s["active"]}
             link.pub("c3",{"t":now,"node":NODE,"active":act,"ready":{n:P[n].ready() for n in act},"unacked":sum(len(q) for q in OUT.values()),"up_s":round(now-L["start"]),"churn":{n:sum(len([t for t in v if now-t<120]) for v in P[n].deaths.values()) for n in P}})
             STATUS.clear(); STATUS.update({"t":now,"node":NODE,"link":link.connected,"active":act,"box_ok_age":{n:round(now-s["box_ok"],1) for n,s in S.items()},
-               "laptop_age":round(lap_age,1),"laptop_active":sorted(lap_act),"unacked":sum(len(q) for q in OUT.values()),"respawns":{n:P[n].respawns for n in P},"mem_mb":memstat()[0],"mem_max_mb":memstat()[1],"whisper":os.environ.get("SB3_WHISPER","base.en")})
+               "laptop_age":round(lap_age,1),"laptop_active":sorted(lap_act),"unacked":sum(len(q) for q in OUT.values()),"respawns":{n:P[n].respawns for n in P},"mem_mb":memstat()[0],"top":(topprocs() if act else []),"mem_max_mb":memstat()[1],"whisper":os.environ.get("SB3_WHISPER","base.en")})
             try: json.dump(STATUS,open(D+"status.json.tmp","w")); os.replace(D+"status.json.tmp",D+"status.json")
             except Exception: pass
     except Exception as e:
