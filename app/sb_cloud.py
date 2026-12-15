@@ -41,6 +41,8 @@ CFG={
    "clean_files":["mirror_state.json","onscreen_candidates.jsonl","onscreen_entries.jsonl","chunks_index.jsonl","status.json"],
    "clean_globs":["chunks/*.raw","frames/*.jpg"],"mkdirs":["chunks","frames"],"seed":False,"ready_file":"status.json"},
 }
+if os.environ.get("SB3_LITE")=="1":   # 512 MB hosts: drop yb's context/confirmation OCR (hi.py = pressure panel context, confirm.py = side/size confirmation; neither is a trade trigger)
+    CFG["yb"]["procs"]=[x for x in CFG["yb"]["procs"] if x[0] not in ("hi","confirm")]
 if PIPE_MODE=="dummy":   # protocol test: one tiny child per watcher that refreshes status.json (no TikTok, no STT)
     for n,c in CFG.items():
         c["dir"]=D+"dummy_"+n; c["pythonpath"]=[]; c["procs"]=[("dummy",["-c","import json,time,os\nwhile True:\n json.dump({'ts':time.time()},open('status.json.tmp','w')); os.replace('status.json.tmp','status.json'); time.sleep(2)"])]
